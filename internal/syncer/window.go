@@ -26,11 +26,12 @@ func (window *Window) Observe(frame model.Frame) Status {
 	defer window.mu.Unlock()
 	continuous := window.started &&
 		window.status.Source == frame.Source &&
-		window.status.SourceGeneration == frame.SourceGeneration
+		window.status.SourceGeneration == frame.SourceGeneration &&
+		window.sequenceContinuous(frame.Sequence)
 	if !continuous {
 		window.status.StableFrames = 0
 		window.status.Stable = false
-		window.status.Reason = "sequence restarted"
+		window.status.Reason = "frame sequence interrupted"
 	}
 	if frame.VideoLocked && frame.AudioLocked {
 		window.status.StableFrames++
@@ -51,14 +52,8 @@ func (window *Window) Observe(frame model.Frame) Status {
 	return window.status
 }
 
-func (window *Window) timecodeContinuous(next int64) bool {
-	if next == window.status.LastTimecode+1 {
-		return true
-	}
-	if window.status.LastTimecode >= 2_591_999 && next == 0 {
-		return false
-	}
-	return false
+func (window *Window) sequenceContinuous(next int64) bool {
+	return next == window.status.LastSequence+1
 }
 
 func (window *Window) Status() Status {
