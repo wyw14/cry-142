@@ -37,10 +37,15 @@ func (coordinator *Coordinator) Failover(event model.LiveEvent, profile string) 
 	if err := coordinator.encoders.Start(lease); err != nil {
 		return item, err
 	}
-	if err := coordinator.audio.ConnectBackup(event.ID); err != nil {
+	// Retire the primary audio/video path before connecting the full backup
+	// source. Connecting backup media while the primary audio is still live
+	// produces a double-audio overlay on program output (old field audio keeps
+	// playing ~2s after the picture has already cut to backup). The full backup
+	// source must not be energized until the legacy path is confirmed retired.
+	if err := coordinator.audio.RetirePrimary(event.ID); err != nil {
 		return item, err
 	}
-	if err := coordinator.audio.RetirePrimary(event.ID); err != nil {
+	if err := coordinator.audio.ConnectBackup(event.ID); err != nil {
 		return item, err
 	}
 	if !coordinator.state.Complete(event.ID, coordinator.clock()) {
