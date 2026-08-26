@@ -53,6 +53,12 @@ func (state *State) AcceptLock(id model.SourceID, command model.CommandID, video
 	if !ok {
 		return false
 	}
+	// Only the current switch's command may confirm the lock. A confirmation
+	// carried over from a previous (e.g. timed-out) switch must not be applied
+	// to the new generation, otherwise a still-black source would report locked.
+	if command == "" || command != status.CurrentCommand {
+		return false
+	}
 	status.VideoLocked = video
 	status.AudioLocked = audio
 	status.UpdatedAt = now.UTC()
