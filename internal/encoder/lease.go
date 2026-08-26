@@ -11,7 +11,11 @@ func (state *State) Acquire(owner model.EventID, purpose string, profile string,
 	state.mu.Lock()
 	defer state.mu.Unlock()
 	for id, resource := range state.resources {
-		if !resource.Healthy || purpose != "backup" && resource.Lease.Owner != "" {
+		// An encoder already leased by another event must never be seized,
+		// including the shared backup encoder. Without this guard two channels
+		// failing over simultaneously would both drive the same encoder, the
+		// later lease overwriting the owner and profile recorded by the first.
+		if !resource.Healthy || resource.Lease.Owner != "" {
 			continue
 		}
 		lease := model.EncoderLease{
